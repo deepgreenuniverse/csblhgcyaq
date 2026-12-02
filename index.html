@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A区车位价格查询 | 保利和光尘樾</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1f2329;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --brand: #1f5fbf;
+    --brand-soft: #eaf1fc;
+    --green: #2f8f5b;
+    --amber: #b7791f;
+    --red: #c0392b;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 48px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: .3px; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .tag { display:inline-block; background: var(--brand-soft); color: var(--brand); border-radius: 4px; padding: 2px 8px; font-size: 12px; margin-left: 8px; vertical-align: middle; }
+
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 20px 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .stat .label { color: var(--muted); font-size: 12px; }
+  .stat .value { font-size: 20px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat .value small { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; box-shadow: var(--shadow); margin-bottom: 18px; min-width: 0; }
+  .card h2 { margin: 0 0 14px; font-size: 16px; }
+  .card h2 span { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 8px; }
+  .charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  .chart-svg { width: 100%; max-width: 100%; height: auto; display: block; }
+
+  .controls { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field label { font-size: 12px; color: var(--muted); }
+  input, select, button {
+    font: inherit; font-size: 14px; color: var(--text);
+    border: 1px solid #d1d5db; border-radius: 7px; padding: 9px 10px;
+    background: #fff; width: 100%; min-width: 0;
+  }
+  input:focus, select:focus { outline: 2px solid rgba(31,95,191,.25); border-color: var(--brand); }
+  button { background: var(--brand); color: #fff; border-color: var(--brand); cursor: pointer; white-space: nowrap; }
+  button.ghost { background: #fff; color: var(--text); border-color: #d1d5db; }
+  .btn-row { display: flex; gap: 8px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); background: #fafbfc; position: sticky; top: 0; z-index: 1; }
+  tbody tr:hover { background: #f8fafc; }
+  .num { font-weight: 600; }
+  .price { font-weight: 650; }
+  .tag-tier { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #f3f4f6; color: #4b5563; }
+  .tag-low { background: #e8f5ee; color: var(--green); }
+  .tag-mid { background: #fff4e5; color: var(--amber); }
+  .tag-high { background: #fdecea; color: var(--red); }
+  .tag-unknown { background: #f3f4f6; color: var(--muted); }
+  .tag-disabled { background: #ede9fe; color: #6d28d9; }
+  .tag-subparent { background: #e0f2fe; color: #0369a1; }
+  mark { background: #fff3a3; color: inherit; padding: 0; }
+  .pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .pager .btn-row { width: auto; }
+  .pager button { width: auto; padding: 7px 12px; }
+  .empty { padding: 36px 0; text-align: center; color: var(--muted); }
+
+  .notes { font-size: 12px; color: var(--muted); line-height: 1.8; }
+  .notes b { color: var(--text); }
+  .warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 12px; }
+
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(3, 1fr); }
+    .charts { grid-template-columns: minmax(0, 1fr); }
+    .controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .controls .search { grid-column: 1 / -1; }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 14px 12px 36px; }
+    header h1 { font-size: 19px; }
+    .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0; }
+    .stat { padding: 11px 12px; }
+    .stat .value { font-size: 17px; }
+    .card { padding: 14px; }
+    .controls { grid-template-columns: 1fr 1fr; }
+    table, thead, tbody, th, td, tr { display: block; }
+    thead { display: none; }
+    tbody tr { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+    tbody td { border: 0; padding: 3px 0; display: flex; justify-content: space-between; gap: 12px; }
+    tbody td::before { content: attr(data-label); color: var(--muted); font-size: 12px; flex: 0 0 auto; }
+    tbody td:first-child { font-size: 16px; font-weight: 700; padding-bottom: 6px; border-bottom: 1px dashed var(--line); margin-bottom: 4px; }
+    tbody td:first-child::before { content: "车位"; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>保利和光尘樾 · A区车位价格查询 <span class="tag">A3/A4/A5/A6栋</span></h1>
+    <p>状态说明：无障碍车位及 B005–B010（目前为装修垃圾堆放区）均为不可售；其余车位状态以销控为准</p>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <div class="charts">
+    <section class="card">
+      <h2>价格区间分布 <span>349 个有面价车位 · 无障碍及无面价车位不计入 · 单位：万元</span></h2>
+      <svg id="histogram" class="chart-svg" viewBox="0 0 520 260" role="img" aria-label="车位价格区间分布柱状图"></svg>
+    </section>
+    <section class="card">
+      <h2>按车位编号的价格走势 <span>点击图例可切换区域</span></h2>
+      <svg id="trend" class="chart-svg" viewBox="0 0 520 260" role="img" aria-label="按编号排列的车位价格散点图"></svg>
+      <div id="trendLegend" style="display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:6px"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>车位检索 <span>支持编号模糊匹配、区域/类型/价格筛选、排序</span></h2>
+    <div class="controls">
+      <div class="field search">
+        <label for="q">关键词（编号 / 区域，如 B112、095）</label>
+        <input id="q" type="search" placeholder="输入车位编号快速查询，例如 B112 或 095">
+      </div>
+      <div class="field">
+        <label for="region">区域</label>
+        <select id="region"><option value="">全部</option><option value="B">B区</option><option value="C">C区</option></select>
+      </div>
+      <div class="field">
+        <label for="ctype">车位类型</label>
+        <select id="ctype"><option value="">全部</option><option value="normal">普通车位</option><option value="subparent">子母车位</option><option value="disabled">无障碍车位</option></select>
+      </div>
+      <div class="field">
+        <label for="status">销控状态</label>
+        <select id="status"><option value="">全部</option><option value="未售">未售</option><option value="已售">已售</option><option value="不可售">不可售</option></select>
+      </div>
+      <div class="field">
+        <label for="minPrice">最低价（元）</label>
+        <input id="minPrice" type="number" inputmode="numeric" placeholder="不限">
+      </div>
+      <div class="field">
+        <label for="maxPrice">最高价（元）</label>
+        <input id="maxPrice" type="number" inputmode="numeric" placeholder="不限">
+      </div>
+      <div class="field">
+        <label for="sort">排序</label>
+        <select id="sort">
+          <option value="idAsc">编号升序</option>
+          <option value="idDesc">编号降序</option>
+          <option value="priceAsc">价格从低到高</option>
+          <option value="priceDesc">价格从高到低</option>
+        </select>
+      </div>
+      <div class="field">
+        <button id="reset" class="ghost" style="height:38px">重置</button>
+      </div>
+    </div>
+    <div class="hint" id="resultHint"></div>
+  </section>
+
+  <section class="card">
+    <h2>车位清单 <span id="listCount"></span></h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>车位</th><th>区域</th><th>车位类型</th><th>面价（元）</th><th>开盘价（元）</th><th>价格档位</th><th>销控状态</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div id="emptyBox" class="empty" style="display:none">没有符合条件的车位</div>
+    <div class="pager">
+      <span id="pageInfo"></span>
+      <div class="btn-row">
+        <button id="prev" class="ghost">上一页</button>
+        <button id="next" class="ghost">下一页</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>数据说明</h2>
+    <div class="notes">
+      <p><b>车位范围：</b>共 366 个车位，B 区 001–226、C 区 001–140，编号连续完整。</p>
+      <p><b>车位类型：</b>分为普通车位、子母车位和无障碍车位。子母车位面积更大、可停大小两辆车，面价相对较高；无障碍车位不对外销售。</p>
+      <p><b>销控状态：</b>分为“未售 / 已售 / 不可售”三种。无障碍车位及 B005–B010（装修垃圾堆放区）为不可售；其余车位以实际销售情况为准。</p>
+      <p><b>价格口径：</b>“面价”为车位原始挂牌价，“开盘价”按面价减 3 万元计算，供参考；均未包含折扣、税费及其他优惠。均价为 349 个有面价车位的简单算术平均。部分车位暂无面价，显示为“—”，不计入价格统计。</p>
+    </div>
+    <div class="warn"><b>温馨提示：</b>本页面仅供业主查询参考，非销售用途。车位销控状态存在延迟，请以实际情况为准。</div>
+  </section>
+</div>
+
+<script>
+// ============ 数据区 ============
+const DATA = [{"region": "B", "id": "001", "price": 88800, "disabled": false, "subparent": false}, {"region": "B", "id": "002", "price": 96800, "disabled": false, "subparent": false}, {"region": "B", "id": "003", "price": 96800, "disabled": false, "subparent": false}, {"region": "B", "id": "004", "price": 93800, "disabled": false, "subparent": false}, {"region": "B", "id": "005", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "006", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "007", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "008", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "009", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "010", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "011", "price": 71800, "disabled": false, "subparent": false}, {"region": "B", "id": "012", "price": 96800, "disabled": false, "subparent": false}, {"region": "B", "id": "013", "price": 96800, "disabled": false, "subparent": false}, {"region": "B", "id": "014", "price": 94800, "disabled": false, "subparent": false}, {"region": "B", "id": "015", "price": 96800, "disabled": false, "subparent": false}, {"region": "B", "id": "016", "price": 71000, "disabled": false, "subparent": false}, {"region": "B", "id": "017", "price": 96800, "disabled": false, "subparent": false}, {"region": "B", "id": "018", "price": 96800, "disabled": false, "subparent": false}, {"region": "B", "id": "019", "price": 97800, "disabled": false, "subparent": false}, {"region": "B", "id": "020", "price": 97800, "disabled": false, "subparent": false}, {"region": "B", "id": "021", "price": 97800, "disabled": false, "subparent": false}, {"region": "B", "id": "022", "price": 96800, "disabled": false, "subparent": false}, {"region": "B", "id": "023", "price": 96800, "disabled": false, "subparent": false}, {"region": "B", "id": "024", "price": 97800, "disabled": false, "subparent": false}, {"region": "B", "id": "025", "price": 76000, "disabled": false, "subparent": false}, {"region": "B", "id": "026", "price": 100800, "disabled": false, "subparent": false}, {"region": "B", "id": "027", "price": 100800, "disabled": false, "subparent": false}, {"region": "B", "id": "028", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "029", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "030", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "031", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "032", "price": 91800, "disabled": false, "subparent": false}, {"region": "B", "id": "033", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "034", "price": 100800, "disabled": false, "subparent": false}, {"region": "B", "id": "035", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "036", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "037", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "038", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "039", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "040", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "041", "price": 107800, "disabled": false, "subparent": false}, {"region": "B", "id": "042", "price": 146100, "disabled": false, "subparent": true}, {"region": "B", "id": "043", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "044", "price": 105800, "disabled": false, "subparent": false}, {"region": "B", "id": "045", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "046", "price": 100800, "disabled": false, "subparent": false}, {"region": "B", "id": "047", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "048", "price": 107800, "disabled": false, "subparent": false}, {"region": "B", "id": "049", "price": 81000, "disabled": false, "subparent": false}, {"region": "B", "id": "050", "price": 107800, "disabled": false, "subparent": false}, {"region": "B", "id": "051", "price": 107800, "disabled": false, "subparent": false}, {"region": "B", "id": "052", "price": 81000, "disabled": false, "subparent": false}, {"region": "B", "id": "053", "price": 105800, "disabled": false, "subparent": false}, {"region": "B", "id": "054", "price": 106800, "disabled": false, "subparent": false}, {"region": "B", "id": "055", "price": 106800, "disabled": false, "subparent": false}, {"region": "B", "id": "056", "price": 105800, "disabled": false, "subparent": false}, {"region": "B", "id": "057", "price": 105800, "disabled": false, "subparent": false}, {"region": "B", "id": "058", "price": 106800, "disabled": false, "subparent": false}, {"region": "B", "id": "059", "price": 106800, "disabled": false, "subparent": false}, {"region": "B", "id": "060", "price": 104800, "disabled": false, "subparent": false}, {"region": "B", "id": "061", "price": 106800, "disabled": false, "subparent": false}, {"region": "B", "id": "062", "price": 106800, "disabled": false, "subparent": false}, {"region": "B", "id": "063", "price": 104800, "disabled": false, "subparent": false}, {"region": "B", "id": "064", "price": 106800, "disabled": false, "subparent": false}, {"region": "B", "id": "065", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "066", "price": 100800, "disabled": false, "subparent": false}, {"region": "B", "id": "067", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "068", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "069", "price": 100800, "disabled": false, "subparent": false}, {"region": "B", "id": "070", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "071", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "072", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "073", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "074", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "075", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "076", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "077", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "078", "price": 102800, "disabled": false, "subparent": false}, {"region": "B", "id": "079", "price": 76000, "disabled": false, "subparent": false}, {"region": "B", "id": "080", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "081", "price": 99800, "disabled": false, "subparent": false}, {"region": "B", "id": "082", "price": 100800, "disabled": false, "subparent": false}, {"region": "B", "id": "083", "price": 100800, "disabled": false, "subparent": false}, {"region": "B", "id": "084", "price": 99800, "disabled": false, "subparent": false}, {"region": "B", "id": "085", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "086", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "087", "price": 89800, "disabled": false, "subparent": false}, {"region": "B", "id": "088", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "089", "price": 101800, "disabled": false, "subparent": false}, {"region": "B", "id": "090", "price": 99800, "disabled": false, "subparent": false}, {"region": "B", "id": "091", "price": 101700, "disabled": false, "subparent": false}, {"region": "B", "id": "092", "price": 101700, "disabled": false, "subparent": false}, {"region": "B", "id": "093", "price": 99700, "disabled": false, "subparent": false}, {"region": "B", "id": "094", "price": 101700, "disabled": false, "subparent": false}, {"region": "B", "id": "095", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "096", "price": 104700, "disabled": false, "subparent": false}, {"region": "B", "id": "097", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "098", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "099", "price": 103700, "disabled": false, "subparent": false}, {"region": "B", "id": "100", "price": 105700, "disabled": false, "subparent": false}, {"region": "B", "id": "101", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "102", "price": 103700, "disabled": false, "subparent": false}, {"region": "B", "id": "103", "price": 105700, "disabled": false, "subparent": false}, {"region": "B", "id": "104", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "105", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "106", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "107", "price": 81000, "disabled": false, "subparent": false}, {"region": "B", "id": "108", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "109", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "110", "price": 101700, "disabled": false, "subparent": false}, {"region": "B", "id": "111", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "112", "price": 141100, "disabled": false, "subparent": true}, {"region": "B", "id": "113", "price": 141100, "disabled": false, "subparent": true}, {"region": "B", "id": "114", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "115", "price": 81000, "disabled": false, "subparent": false}, {"region": "B", "id": "116", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "117", "price": null, "disabled": true, "subparent": false}, {"region": "B", "id": "118", "price": 81000, "disabled": false, "subparent": false}, {"region": "B", "id": "119", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "120", "price": 141100, "disabled": false, "subparent": true}, {"region": "B", "id": "121", "price": 139100, "disabled": false, "subparent": true}, {"region": "B", "id": "122", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "123", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "124", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "125", "price": 76000, "disabled": false, "subparent": false}, {"region": "B", "id": "126", "price": 81000, "disabled": false, "subparent": false}, {"region": "B", "id": "127", "price": null, "disabled": false, "subparent": false}, {"region": "B", "id": "128", "price": null, "disabled": false, "subparent": false}, {"region": "B", "id": "129", "price": 83000, "disabled": false, "subparent": false}, {"region": "B", "id": "130", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "131", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "132", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "133", "price": 95700, "disabled": false, "subparent": false}, {"region": "B", "id": "134", "price": 106700, "disabled": false, "subparent": false}, {"region": "B", "id": "135", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "136", "price": 105700, "disabled": false, "subparent": false}, {"region": "B", "id": "137", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "138", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "139", "price": 105700, "disabled": false, "subparent": false}, {"region": "B", "id": "140", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "141", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "142", "price": 105700, "disabled": false, "subparent": false}, {"region": "B", "id": "143", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "144", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "145", "price": 105700, "disabled": false, "subparent": false}, {"region": "B", "id": "146", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "147", "price": 107700, "disabled": false, "subparent": false}, {"region": "B", "id": "148", "price": 105700, "disabled": false, "subparent": false}, {"region": "B", "id": "149", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "150", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "151", "price": 100700, "disabled": false, "subparent": false}, {"region": "B", "id": "152", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "153", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "154", "price": 100700, "disabled": false, "subparent": false}, {"region": "B", "id": "155", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "156", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "157", "price": 100700, "disabled": false, "subparent": false}, {"region": "B", "id": "158", "price": 101700, "disabled": false, "subparent": false}, {"region": "B", "id": "159", "price": 101700, "disabled": false, "subparent": false}, {"region": "B", "id": "160", "price": 100700, "disabled": false, "subparent": false}, {"region": "B", "id": "161", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "162", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "163", "price": 100700, "disabled": false, "subparent": false}, {"region": "B", "id": "164", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "165", "price": 101700, "disabled": false, "subparent": false}, {"region": "B", "id": "166", "price": 100700, "disabled": false, "subparent": false}, {"region": "B", "id": "167", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "168", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "169", "price": 102700, "disabled": false, "subparent": false}, {"region": "B", "id": "170", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "171", "price": 96700, "disabled": false, "subparent": false}, {"region": "B", "id": "172", "price": 96700, "disabled": false, "subparent": false}, {"region": "B", "id": "173", "price": 95700, "disabled": false, "subparent": false}, {"region": "B", "id": "174", "price": 96700, "disabled": false, "subparent": false}, {"region": "B", "id": "175", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "176", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "177", "price": 95700, "disabled": false, "subparent": false}, {"region": "B", "id": "178", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "179", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "180", "price": 95700, "disabled": false, "subparent": false}, {"region": "B", "id": "181", "price": 96700, "disabled": false, "subparent": false}, {"region": "B", "id": "182", "price": 96700, "disabled": false, "subparent": false}, {"region": "B", "id": "183", "price": 95700, "disabled": false, "subparent": false}, {"region": "B", "id": "184", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "185", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "186", "price": 95700, "disabled": false, "subparent": false}, {"region": "B", "id": "187", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "188", "price": 93700, "disabled": false, "subparent": false}, {"region": "B", "id": "189", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "190", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "191", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "192", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "193", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "194", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "195", "price": 96700, "disabled": false, "subparent": false}, {"region": "B", "id": "196", "price": 96700, "disabled": false, "subparent": false}, {"region": "B", "id": "197", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "198", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "199", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "200", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "201", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "202", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "203", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "204", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "205", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "206", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "207", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "208", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "209", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "210", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "211", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "212", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "213", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "214", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "215", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "216", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "217", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "218", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "219", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "220", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "221", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "222", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "223", "price": 97700, "disabled": false, "subparent": false}, {"region": "B", "id": "224", "price": 96700, "disabled": false, "subparent": false}, {"region": "B", "id": "225", "price": 96700, "disabled": false, "subparent": false}, {"region": "B", "id": "226", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "001", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "002", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "003", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "004", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "005", "price": 86700, "disabled": false, "subparent": false}, {"region": "C", "id": "006", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "007", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "008", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "009", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "010", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "011", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "012", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "013", "price": 100700, "disabled": false, "subparent": false}, {"region": "C", "id": "014", "price": 100700, "disabled": false, "subparent": false}, {"region": "C", "id": "015", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "016", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "017", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "018", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "019", "price": 90700, "disabled": false, "subparent": false}, {"region": "C", "id": "020", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "021", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "022", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "023", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "024", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "025", "price": 91700, "disabled": false, "subparent": false}, {"region": "C", "id": "026", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "027", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "028", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "029", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "030", "price": 90700, "disabled": false, "subparent": false}, {"region": "C", "id": "031", "price": 99700, "disabled": false, "subparent": false}, {"region": "C", "id": "032", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "033", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "034", "price": 98700, "disabled": false, "subparent": false}, {"region": "C", "id": "035", "price": 105700, "disabled": false, "subparent": false}, {"region": "C", "id": "036", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "037", "price": 79000, "disabled": false, "subparent": false}, {"region": "C", "id": "038", "price": 142100, "disabled": false, "subparent": true}, {"region": "C", "id": "039", "price": 146100, "disabled": false, "subparent": true}, {"region": "C", "id": "040", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "041", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "042", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "043", "price": null, "disabled": true, "subparent": false}, {"region": "C", "id": "044", "price": 95700, "disabled": false, "subparent": false}, {"region": "C", "id": "045", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "046", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "047", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "048", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "049", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "050", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "051", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "052", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "053", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "054", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "055", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "056", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "057", "price": 105700, "disabled": false, "subparent": false}, {"region": "C", "id": "058", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "059", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "060", "price": 100700, "disabled": false, "subparent": false}, {"region": "C", "id": "061", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "062", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "063", "price": 100700, "disabled": false, "subparent": false}, {"region": "C", "id": "064", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "065", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "066", "price": 104700, "disabled": false, "subparent": false}, {"region": "C", "id": "067", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "068", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "069", "price": 104700, "disabled": false, "subparent": false}, {"region": "C", "id": "070", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "071", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "072", "price": 104700, "disabled": false, "subparent": false}, {"region": "C", "id": "073", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "074", "price": 95700, "disabled": false, "subparent": false}, {"region": "C", "id": "075", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "076", "price": 76000, "disabled": false, "subparent": false}, {"region": "C", "id": "077", "price": 100700, "disabled": false, "subparent": false}, {"region": "C", "id": "078", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "079", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "080", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "081", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "082", "price": 100700, "disabled": false, "subparent": false}, {"region": "C", "id": "083", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "084", "price": 95700, "disabled": false, "subparent": false}, {"region": "C", "id": "085", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "086", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "087", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "088", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "089", "price": 95700, "disabled": false, "subparent": false}, {"region": "C", "id": "090", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "091", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "092", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "093", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "094", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "095", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "096", "price": 67000, "disabled": false, "subparent": false}, {"region": "C", "id": "097", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "098", "price": 104700, "disabled": false, "subparent": false}, {"region": "C", "id": "099", "price": 145100, "disabled": false, "subparent": true}, {"region": "C", "id": "100", "price": 145100, "disabled": false, "subparent": true}, {"region": "C", "id": "101", "price": 104700, "disabled": false, "subparent": false}, {"region": "C", "id": "102", "price": 105700, "disabled": false, "subparent": false}, {"region": "C", "id": "103", "price": 104700, "disabled": false, "subparent": false}, {"region": "C", "id": "104", "price": 93700, "disabled": false, "subparent": false}, {"region": "C", "id": "105", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "106", "price": 106700, "disabled": false, "subparent": false}, {"region": "C", "id": "107", "price": 105700, "disabled": false, "subparent": false}, {"region": "C", "id": "108", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "109", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "110", "price": 105700, "disabled": false, "subparent": false}, {"region": "C", "id": "111", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "112", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "113", "price": 95700, "disabled": false, "subparent": false}, {"region": "C", "id": "114", "price": 70900, "disabled": false, "subparent": false}, {"region": "C", "id": "115", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "116", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "117", "price": 96700, "disabled": false, "subparent": false}, {"region": "C", "id": "118", "price": 97700, "disabled": false, "subparent": false}, {"region": "C", "id": "119", "price": 136100, "disabled": false, "subparent": true}, {"region": "C", "id": "120", "price": 131100, "disabled": false, "subparent": true}, {"region": "C", "id": "121", "price": 130100, "disabled": false, "subparent": true}, {"region": "C", "id": "122", "price": 91700, "disabled": false, "subparent": false}, {"region": "C", "id": "123", "price": 104700, "disabled": false, "subparent": false}, {"region": "C", "id": "124", "price": 101700, "disabled": false, "subparent": false}, {"region": "C", "id": "125", "price": 100700, "disabled": false, "subparent": false}, {"region": "C", "id": "126", "price": 100700, "disabled": false, "subparent": false}, {"region": "C", "id": "127", "price": 102700, "disabled": false, "subparent": false}, {"region": "C", "id": "128", "price": 105700, "disabled": false, "subparent": false}, {"region": "C", "id": "129", "price": null, "disabled": true, "subparent": false}, {"region": "C", "id": "130", "price": 84700, "disabled": false, "subparent": false}, {"region": "C", "id": "131", "price": 107700, "disabled": false, "subparent": false}, {"region": "C", "id": "132", "price": null, "disabled": false, "subparent": false}, {"region": "C", "id": "133", "price": 105600, "disabled": false, "subparent": false}, {"region": "C", "id": "134", "price": 102600, "disabled": false, "subparent": false}, {"region": "C", "id": "135", "price": 102600, "disabled": false, "subparent": false}, {"region": "C", "id": "136", "price": 141100, "disabled": false, "subparent": true}, {"region": "C", "id": "137", "price": 102600, "disabled": false, "subparent": false}, {"region": "C", "id": "138", "price": 75900, "disabled": false, "subparent": false}, {"region": "C", "id": "139", "price": 96600, "disabled": false, "subparent": false}, {"region": "C", "id": "140", "price": 82600, "disabled": false, "subparent": false}];
+
+// ============ 销控状态 ============
+// 状态取值：未售 / 已售 / 不可售
+//  - 不可售：无障碍车位（无面价、不对外销售）
+//  - 已售：已售车位编号
+//  - 未售：其余车位
+const SOLD_IDS = ['B197','B202','B203','B204','B215','B217','B226','C012','B106','B104','B100','B098','B095','B083','B086','B076','B073','B055','B056','B025','B050','B048','B047','B044','B037','C116','C136','C137','C134','C133','C077','C076','B118','B119','C132'];
+const SOLD_SET = new Set(SOLD_IDS);
+function statusOf(d) {
+  if (d.disabled) return '不可售';
+  if (SOLD_SET.has(fullId(d))) return '已售';
+  return '未售';
+}
+const STATUS_CLS = { '未售': 'tag-low', '已售': 'tag-high', '不可售': 'tag-unknown' };
+
+// ============ 工具 ============
+const $ = id => document.getElementById(id);
+const money = n => '¥' + n.toLocaleString('zh-CN');
+const wan = n => (n / 10000).toFixed(1);
+const hasPrice = d => d.price != null;
+const fullId = d => d.region + d.id;
+const typeName = d => d.disabled ? '无障碍车位' : (d.subparent ? '子母车位' : '普通车位');
+const TYPE_CLS = { '普通车位': '', '子母车位': 'tag-subparent', '无障碍车位': 'tag-disabled' };
+function tier(p) {
+  if (p < 90000) return { text: '低价', cls: 'tag-low' };
+  if (p < 105000) return { text: '中价', cls: 'tag-mid' };
+  return { text: '高价', cls: 'tag-high' };
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ============ 统计卡片 ============
+(function renderStats() {
+  const normal = DATA.filter(d => typeName(d) === '普通车位');
+  const subparent = DATA.filter(d => typeName(d) === '子母车位');
+  const disabled = DATA.filter(d => typeName(d) === '无障碍车位');
+  const prices = DATA.filter(hasPrice).map(d => d.price);
+  const avg = Math.round(prices.reduce((a,b)=>a+b,0) / prices.length);
+  const items = [
+    ['车位总数', DATA.length + ' <small>个</small>'],
+    ['B区 / C区', DATA.filter(d=>d.region==='B').length + ' / ' + DATA.filter(d=>d.region==='C').length],
+    ['普通 / 子母 / 无障碍', normal.length + ' / ' + subparent.length + ' / ' + disabled.length],
+    ['平均面价', money(avg) + ' <small>有面价车位</small>'],
+    ['最低面价', money(Math.min(...prices))],
+    ['最高面价', money(Math.max(...prices))]
+  ];
+  $('stats').innerHTML = items.map(([l,v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${v}</div></div>`).join('');
+})();
+
+// ============ 柱状图 ============
+(function renderHistogram() {
+  const bins = [
+    { lo: 0, hi: 80000, label: '&lt;8万' },
+    { lo: 80000, hi: 90000, label: '8–9万' },
+    { lo: 90000, hi: 100000, label: '9–10万' },
+    { lo: 100000, hi: 105000, label: '10–10.5万' },
+    { lo: 105000, hi: 110000, label: '10.5–11万' },
+    { lo: 110000, hi: Infinity, label: '≥11万' }
+  ];
+  const normal = DATA.filter(d => !d.disabled);
+  const priced = DATA.filter(hasPrice);
+  const counts = bins.map(b => priced.filter(d => d.price >= b.lo && d.price < b.hi).length);
+  const max = Math.max(...counts);
+  const W = 520, H = 260, left = 44, right = 12, top = 16, bottom = 46;
+  const plotW = W - left - right, plotH = H - top - bottom;
+  const bw = plotW / bins.length;
+  let s = '';
+  for (let i = 0; i <= 4; i++) {
+    const y = top + plotH * i / 4;
+    const v = Math.round(max * (4-i) / 4);
+    s += `<line x1="${left}" y1="${y}" x2="${W-right}" y2="${y}" stroke="#e5e7eb"/>`;
+    s += `<text x="${left-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#6b7280">${v}</text>`;
+  }
+  const colors = ['#7aa5d8','#6b9bd1','#4f87c7','#1f5fbf','#174c99','#0f3a7a'];
+  bins.forEach((b, i) => {
+    const h = plotH * counts[i] / max;
+    const x = left + i*bw + bw*0.18;
+    const y = top + plotH - h;
+    const w = bw*0.64;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${colors[i]}"><title>${b.label.replace(/&lt;/g,'<')}：${counts[i]} 个（有面价车位 ${(counts[i]/priced.length*100).toFixed(1)}%）</title></rect>`;
+    s += `<text x="${x+w/2}" y="${y-6}" text-anchor="middle" font-size="11" font-weight="600" fill="#1f2329">${counts[i]}</text>`;
+    s += `<text x="${x+w/2}" y="${H-24}" text-anchor="middle" font-size="11" fill="#6b7280">${b.label}</text>`;
+  });
+  s += `<text x="${left}" y="${H-5}" font-size="10" fill="#9ca3af">价格区间</text>`;
+  $('histogram').innerHTML = s;
+})();
+
+// ============ 编号—价格散点图 ============
+let trendShow = { B: true, C: true };
+function renderTrend() {
+  const W = 520, H = 260, left = 48, right = 12, top = 16, bottom = 40;
+  const plotW = W-left-right, plotH = H-top-bottom;
+  const lo = 60000, hi = 150000;
+  const xOf = (id, min, max) => left + (id-min)/(max-min||1) * plotW;
+  const yOf = p => top + (hi-p)/(hi-lo) * plotH;
+  let s = '';
+  for (let p = 70000; p <= 140000; p += 10000) {
+    const y = yOf(p);
+    s += `<line x1="${left}" y1="${y}" x2="${W-right}" y2="${y}" stroke="#eef0f3"/>`;
+    s += `<text x="${left-6}" y="${y+4}" text-anchor="end" font-size="10" fill="#9ca3af">${p/10000}万</text>`;
+  }
+  const groups = [
+    { key:'B', min:1, max:226, color:'#1f5fbf' },
+    { key:'C', min:1, max:140, color:'#c0392b' }
+  ];
+  // 上下分区绘制，避免B/C重叠
+  groups.forEach((g, gi) => {
+    if (!trendShow[g.key]) return;
+    const yShift = gi * 0; // 共用坐标系，编号区间不同故分区标注
+    const pts = DATA.filter(d => d.region === g.key && hasPrice(d));
+    pts.forEach(d => {
+      s += `<circle cx="${xOf(parseInt(d.id), g.min, g.max)}" cy="${yOf(d.price)}" r="2.6" fill="${g.color}" opacity="0.7"><title>${fullId(d)}：${money(d.price)}</title></circle>`;
+    });
+    const avg = pts.reduce((a,b)=>a+b.price,0)/pts.length;
+    s += `<line x1="${left}" y1="${yOf(avg)}" x2="${W-right}" y2="${yOf(avg)}" stroke="${g.color}" stroke-width="1" stroke-dasharray="5 4" opacity="0.6"><title>${g.key}区均价 ${money(Math.round(avg))}</title></line>`;
+  });
+  s += `<text x="${left}" y="${H-16}" font-size="10" fill="#9ca3af">B区编号 001→226</text>`;
+  s += `<text x="${W-right}" y="${H-16}" text-anchor="end" font-size="10" fill="#9ca3af">C区编号 001→140</text>`;
+  $('trend').innerHTML = s;
+  $('trendLegend').innerHTML = groups.map(g =>
+    `<span style="cursor:pointer;opacity:${trendShow[g.key]?1:.4}" data-k="${g.key}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${g.color};margin-right:5px"></span>${g.key}区（${DATA.filter(d=>d.region===g.key&&!d.disabled).length}个普通车位）${trendShow[g.key]?'':' · 已隐藏'}</span>`
+  ).join('');
+  $('trendLegend').querySelectorAll('[data-k]').forEach(el => el.onclick = () => {
+    const k = el.dataset.k;
+    if (trendShow.B && trendShow.C) { trendShow[k] = false; trendShow[k==='B'?'C':'B'] = true; }
+    else { trendShow.B = trendShow.C = true; }
+    renderTrend();
+  });
+}
+renderTrend();
+
+// ============ 检索与列表 ============
+const PAGE_SIZE = 25;
+let filtered = [], page = 1;
+function highlight(text, q) {
+  if (!q) return esc(text);
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return esc(text);
+  return esc(text.slice(0,i)) + '<mark>' + esc(text.slice(i,i+q.length)) + '</mark>' + esc(text.slice(i+q.length));
+}
+function applyFilters() {
+  const q = $('q').value.trim();
+  const region = $('region').value;
+  const ctype = $('ctype').value;
+  const statusF = $('status').value;
+  const hasPriceFilter = $('minPrice').value !== '' || $('maxPrice').value !== '';
+  const min = $('minPrice').value === '' ? -Infinity : Number($('minPrice').value);
+  const max = $('maxPrice').value === '' ? Infinity : Number($('maxPrice').value);
+  filtered = DATA.filter(d => {
+    if (region && d.region !== region) return false;
+    if (ctype === 'normal' && typeName(d) !== '普通车位') return false;
+    if (ctype === 'subparent' && typeName(d) !== '子母车位') return false;
+    if (ctype === 'disabled' && typeName(d) !== '无障碍车位') return false;
+    if (statusF && statusOf(d) !== statusF) return false;
+    // 无面价车位（无障碍 + B127/B128）：设置价格区间时将其排除
+    if (hasPriceFilter && !hasPrice(d)) return false;
+    if (hasPrice(d) && (d.price < min || d.price > max)) return false;
+    if (q) {
+      const id = fullId(d).toLowerCase(), qq = q.toLowerCase();
+      if (!(id.includes(qq) || d.id.includes(qq.replace(/^B|^C/,'')))) return false;
+    }
+    return true;
+  });
+  const sort = $('sort').value;
+  const cmp = {
+    idAsc: (a,b)=> a.region.localeCompare(b.region) || parseInt(a.id)-parseInt(b.id),
+    idDesc: (a,b)=> b.region.localeCompare(a.region) || parseInt(b.id)-parseInt(a.id),
+    // 无面价车位排序时统一置后
+    priceAsc: (a,b)=> (hasPrice(a)?0:1)-(hasPrice(b)?0:1) || (a.price??0)-(b.price??0) || a.region.localeCompare(b.region) || parseInt(a.id)-parseInt(b.id),
+    priceDesc: (a,b)=> (hasPrice(a)?0:1)-(hasPrice(b)?0:1) || (b.price??0)-(a.price??0) || a.region.localeCompare(b.region) || parseInt(a.id)-parseInt(b.id)
+  }[sort];
+  filtered.sort(cmp);
+  page = 1;
+  renderTable(q);
+}
+function renderTable(q = '') {
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (page > pages) page = pages;
+  const rows = filtered.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
+  $('tbody').innerHTML = rows.map(d => {
+    const st = statusOf(d);
+    const priceCell = hasPrice(d) ? money(d.price) : '<span style="color:#9ca3af">—</span>';
+    const openCell = hasPrice(d) ? money(d.price - 30000) : '<span style="color:#9ca3af">—</span>';
+    const tierCell = hasPrice(d) ? (()=>{ const t=tier(d.price); return `<span class="tag-tier ${t.cls}">${t.text}</span>`; })() : '<span class="tag-tier tag-unknown">无面价</span>';
+    const statusCell = `<span class="tag-tier ${STATUS_CLS[st]}">${st}</span>`;
+    const tn = typeName(d);
+    const typeCell = `<span class="tag-tier ${TYPE_CLS[tn]}">${tn}</span>`;
+    return `<tr>
+      <td class="num" data-label="车位">${highlight(fullId(d), q)}</td>
+      <td data-label="区域">${d.region}区</td>
+      <td data-label="类型">${typeCell}</td>
+      <td class="price" data-label="面价">${priceCell}</td>
+      <td class="price" data-label="开盘价">${openCell}</td>
+      <td data-label="档位">${tierCell}</td>
+      <td data-label="状态">${statusCell}</td>
+    </tr>`;
+  }).join('');
+  $('emptyBox').style.display = total ? 'none' : 'block';
+  $('resultHint').textContent = `当前筛选结果 ${total} 个车位，占全部 ${(total/DATA.length*100).toFixed(1)}%`;
+  $('listCount').textContent = `共 ${total} 个`;
+  $('pageInfo').textContent = `第 ${page} / ${pages} 页 · 每页 ${PAGE_SIZE} 个`;
+  $('prev').disabled = page <= 1;
+  $('next').disabled = page >= pages;
+}
+['q','region','ctype','status','minPrice','maxPrice','sort'].forEach(id => $(id).addEventListener('input', applyFilters));
+$('reset').onclick = () => {
+  $('q').value = ''; $('region').value = ''; $('ctype').value = ''; $('status').value = '';
+  $('minPrice').value = ''; $('maxPrice').value = ''; $('sort').value = 'idAsc';
+  applyFilters();
+};
+$('prev').onclick = () => { if (page > 1) { page--; renderTable($('q').value.trim()); window.scrollTo({top: $('tbody').offsetTop - 90, behavior:'smooth'}); } };
+$('next').onclick = () => { if (page < Math.ceil(filtered.length/PAGE_SIZE)) { page++; renderTable($('q').value.trim()); window.scrollTo({top: $('tbody').offsetTop - 90, behavior:'smooth'}); } };
+
+applyFilters();
+</script>
+</body>
+</html>
